@@ -233,7 +233,8 @@ class RigImportDialog(QDialog):
             data,report=self.project.build_native();self.project.adjusted_animation_bytes()
             from ..core.native_texture import NativeTexture
             self._native_preview_atlas=NativeTexture(data).to_image();self._native_texture_key=(self.project.assignment.tobytes(),tuple(self.project.palette_by_bone),self.project.uv_mode,self.project.texture_png,self.project._blink_bytes());self._blink_cache_key=None;self.refresh_blink_preview();self.canvas.update()
-            self.status.setText(f'Formatprüfung bestanden: {report["geometry_used"]}/{report["geometry_budget"]} Geometriebytes · {report["triangles"]} Dreiecke. Spieltest weiterhin erforderlich.')
+            room=f'{report["geometry_used"]}/{report["geometry_budget"]} Geometriebytes' if report['geometry_budget'] is not None else f'{report["geometry_used"]} Geometriebytes (PC-Port, Datei +{max(0,report["grown_by"])} Bytes)'
+            self.status.setText(f'Formatprüfung bestanden: {room} · {report["triangles"]} Dreiecke. Spieltest weiterhin erforderlich.')
         except Exception as exc:QMessageBox.warning(self,'Native Prüfung',str(exc))
     def save_mapping(self):
         filename,_=QFileDialog.getSaveFileName(self,'Zuordnung und Korrekturen speichern',self.project.mesh.path.stem+'.dw2rig','DW2-Rig (*.dw2rig)')

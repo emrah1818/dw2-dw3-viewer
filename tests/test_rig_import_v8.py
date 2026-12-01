@@ -154,3 +154,31 @@ def test_glb_export_api_preserves_clips(tmp_path):
 def test_subpixel_geometry_is_rejected_before_becoming_invisible(tmp_path):
     p=project(tmp_path);p.assignment[:]=[0,1];p.scale=.001
     with pytest.raises(ValueError,match='Koordinatenraster'):p.build_native()
+
+
+def test_pc_port_grows_model_instead_of_limit(tmp_path):
+    """PC-Port (dw2.pak): an OBJ larger than the free space before the TIM is accepted; the TIM moves back."""
+    obj=tmp_path/'big.obj';lines=['vt 0 1','vt .1 1','vt 0 .9']
+    for i in range(80):
+        lines += [f'v {i*3} {i} 0',f'v {i*3+1} {i} 0',f'v {i*3} {i+1} 2']
+        k=i*3+1;lines.append(f'f {k}/1 {k+1}/2 {k+2}/3')
+    obj.write_text('\n'.join(lines))
+    small=native_model(tim=240)
+    with pytest.raises(ValueError,match='Zielplatz zu groß'):RigProject(ObjMesh(obj),small,{'A.BIN':animation_bytes()})
+    p=RigProject(ObjMesh(obj),small,{'A.BIN':animation_bytes()},allow_grow=True);p.assignment[:]=0
+    native,report=p.build_native()
+    assert len(native)>len(small) and report['grown_by']==len(native)-len(small) and report['geometry_budget'] is None
+    before,after=NativeModel(small),NativeModel(native)
+    assert after.bone_count==before.bone_count and after.tim_start>before.tim_start
+    # TIM and everything behind it unchanged, only moved; tim_end header moved by the same amount
+    assert native[after.tim_start:]==small[before.tim_start:]
+    assert struct.unpack_from('<I',native,4)[0]==struct.unpack_from('<I',small,4)[0]+(after.tim_start-before.tim_start)
+    # hierarchy (depths) unchanged for the existing animations
+    n=before.bone_count;assert native[12+12*n:12+16*n]==small[12+12*n:12+16*n]
+    # every bone's geometry lies before the TIM
+    assert all(max(part.vertices,part.normals)<after.tim_start for part in after.parts)
+
+
+def test_pc_port_small_obj_keeps_exact_size(tmp_path):
+    p=RigProject(ObjMesh(obj_file(tmp_path)),native_model(),{'A.BIN':animation_bytes()},allow_grow=True);p.assignment[:]=[0,1]
+    native,report=p.build_native();assert len(native)==len(native_model()) and report['grown_by']==0

@@ -170,9 +170,13 @@ class NativeModel:
         return bytes(out)
 
 
-def validate_replacement(original, replacement):
-    """Keep the bone interface consumed by the existing animation companion BINs."""
-    if len(original)!=len(replacement):
+def validate_replacement(original, replacement, allow_resize=False):
+    """Keep the bone interface consumed by the existing animation companion BINs.
+    allow_resize: PC-Port (dw2.pak) – the file may change size (at most 2 MiB, the Mod API limit)."""
+    if allow_resize:
+        if not 0<len(replacement)<=2*1024*1024:
+            raise ValueError('Native Modell-BIN größer als 2 MiB (Grenze der Mod-API des PC-Ports).')
+    elif len(original)!=len(replacement):
         raise ValueError(f'Native Modell-BIN muss exakt {len(original)} Bytes haben.')
     before,after=NativeModel(original),NativeModel(replacement)
     n=before.bone_count

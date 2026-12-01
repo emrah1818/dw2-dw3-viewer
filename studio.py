@@ -687,7 +687,10 @@ class Main(QMainWindow):
         for e in self.files_for(c):
             if e.path==entry.path and e.lba==entry.lba:continue
             companions[Path(e.path.replace('\\','/')).name]=(e,self.session.current(e))
-        project=RigProject(ObjMesh(path),self.session.current(entry),{name:data for name,(e,data) in companions.items()})
+        from dw2studio.pak_workspace import PakSession
+        # PC-Port (dw2.pak): no size limit for the model file; PS1 image: geometry must fit before the TIM
+        project=RigProject(ObjMesh(path),self.session.current(entry),{name:data for name,(e,data) in companions.items()},
+                           allow_grow=isinstance(self.session,PakSession))
         dialog=RigImportDialog(project,CACHE/'rig_imports'/self.index_key/self.key_for(c),self);self.rig_dialog=dialog
         if dialog.exec()!=QDialog.DialogCode.Accepted:return
         staged=[(entry,dialog.native_result,'OBJ mit Knochenzuordnung')]

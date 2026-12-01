@@ -67,11 +67,13 @@ class ObjMesh:
 
 
 class RigProject:
-    def __init__(self,mesh,model,animations):
-        self.mesh=mesh;self.original=bytes(model);self.model=NativeModel(model)
+    def __init__(self,mesh,model,animations,*,allow_grow=False):
+        """allow_grow: PC-Port (dw2.pak). The model file may become larger than the original: the TIM
+        moves behind the new geometry. PS1 images keep the original size (geometry before the TIM)."""
+        self.mesh=mesh;self.original=bytes(model);self.model=NativeModel(model);self.allow_grow=bool(allow_grow)
         begin=min(min(p.vertices,p.normals) for p in self.model.parts);budget=self.model.tim_start-begin
         minimum=16*len(mesh.faces)+40*self.model.bone_count
-        if minimum>budget:raise ValueError(f'OBJ ist für diesen Zielplatz zu groß: mindestens {minimum} Geometriebytes, nur {budget} verfügbar. Polygonzahl vor dem Rigging reduzieren.')
+        if minimum>budget and not self.allow_grow:raise ValueError(f'OBJ ist für diesen Zielplatz zu groß: mindestens {minimum} Geometriebytes, nur {budget} verfügbar. Polygonzahl vor dem Rigging reduzieren.')
         self.depths=list(struct.unpack_from(f'<{self.model.bone_count}I',model,12+12*self.model.bone_count))
         self.parents=parents_from_depths(self.depths)
         if not animations:raise ValueError('Keine nativen A–K-Animationen vorhanden. Rigging benötigt eine belegte Referenzpose.')
@@ -140,13 +142,12 @@ class RigProject:
         vertices=self.source_vertices();bind=self.binding_world()
         # Keep all unknown header/texture-animation bytes before the first geometry block.
         begin=min(min(p.vertices,p.normals) for p in self.model.parts)
-        cursor=(begin+3)//4*4;out=bytearray(self.original);out[cursor:self.model.tim_start]=bytes(self.model.tim_start-cursor)
+        start0=(begin+3)//4*4;cursor=start0;geometry=bytearray()
         pointers=[[],[],[]]
         def block(data):
             nonlocal cursor
             start=cursor;end=start+len(data)
-            if end>self.model.tim_start:raise ValueError(f'Geometrie benötigt mindestens {end-begin} Bytes; im Ziel sind nur {self.model.tim_start-begin} verfügbar. Polygonzahl reduzieren.')
-            out[start:end]=data;cursor=(end+3)//4*4
+            geometry.extend(bytes(start-start0-len(geometry)));geometry.extend(data);cursor=(end+3)//4*4
             return start
         for bone in range(self.model.bone_count):
             ids=np.where(self.assignment==bone)[0];points=[];normals=[];point_map={};normal_map={};primitives=[]
@@ -182,13 +183,25 @@ class RigProject:
             pointers[0].append(block(struct.pack('<IH',len(points),struct.unpack_from('<H',self.original,self.model.parts[bone].vertices+4)[0])+b''.join(struct.pack('<hhh',*p) for p in points)))
             pointers[1].append(block(struct.pack('<IH',len(normals),struct.unpack_from('<H',self.original,self.model.parts[bone].normals+4)[0])+b''.join(struct.pack('<hhh',*p) for p in normals)))
             pointers[2].append(block(struct.pack('<4I',0,0,0,len(primitives))+b''.join(primitives)))
+        tim=self.model.tim_start;grown=cursor>tim
+        if grown and not self.allow_grow:
+            raise ValueError(f'Geometrie benötigt mindestens {cursor-begin} Bytes; im Ziel sind nur {tim-begin} verfügbar. Polygonzahl reduzieren.')
+        if grown:
+            # PC-Port: header, tables and blink data stay; new geometry; then the original TIM and everything behind it
+            out=bytearray(self.original[:start0])+geometry+bytes((-(start0+len(geometry)))%4)
+            new_tim=len(out);out+=self.original[tim:]
+            tim_end=struct.unpack_from('<I',self.original,4)[0]
+            struct.pack_into('<II',out,0,new_tim,tim_end+(new_tim-tim) if tim_end else 0)
+        else:
+            out=bytearray(self.original);out[start0:tim]=bytes(tim-start0);out[start0:start0+len(geometry)]=geometry
         for i,table in enumerate(pointers):struct.pack_into(f'<{self.model.bone_count}I',out,12+i*self.model.bone_count*4,*table)
         out[self.model.blink_offset:self.model.blink_offset+20]=self._blink_bytes()
-        result=validate_replacement(self.original,bytes(out))
+        result=validate_replacement(self.original,bytes(out),allow_resize=self.allow_grow)
         if self.texture_png:
             from .native_texture import NativeTexture
             result=NativeTexture(result).replace(self.texture_png)
-        return result,{'geometry_used':cursor-begin,'geometry_budget':self.model.tim_start-begin,'triangles':len(self.mesh.faces),'bones':self.model.bone_count}
+        return result,{'geometry_used':cursor-begin,'geometry_budget':None if self.allow_grow else self.model.tim_start-begin,
+                       'grown_by':len(result)-len(self.original),'triangles':len(self.mesh.faces),'bones':self.model.bone_count}
 
     def save(self,path):
         doc={'format':'DW2 Rig 1','obj_sha256':self.mesh.sha256,'target_sha256':self.target_hash,

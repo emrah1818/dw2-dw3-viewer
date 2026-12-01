@@ -284,7 +284,9 @@ def _rig_project(job, identifier):
         if (e.path, e.lba) == (entry.path, entry.lba):
             continue
         companions[Path(e.path.replace('\\', '/')).name] = (e, S().session.current(e))
-    project = RigProject(ObjMesh(obj), S().session.current(entry), {n: d for n, (e, d) in companions.items()})
+    from dw2studio.pak_workspace import PakSession
+    project = RigProject(ObjMesh(obj), S().session.current(entry), {n: d for n, (e, d) in companions.items()},
+                         allow_grow=isinstance(S().session, PakSession))
     return project, entry, companions
 
 
