@@ -586,3 +586,22 @@ EN_PATTERNS.push(
   [/^(#\d+) · (.*) · Platz (\d+) \((Team|Gegner)\) · (ganz im Bild|ragt heraus)$/, (m, id, shot, pos, side, fit, _o, _s, tr) => `${id} · ${(tr(shot) ?? shot)} · position ${pos} (${side === 'Team' ? 'team' : 'enemy'}) · ${fit === 'ganz im Bild' ? 'fully in view' : 'sticks out'}`],
   [/^Free technique IDs: (\d+) of 255 \((\d+) used\)\. (.+)$/, (m, a, b, r, _o, _s, tr) => `Free technique IDs: ${a} of 255 (${b} used). ${tr(r) ?? r}`],
 );
+
+// ---- 0.99.5: Digimon Digital Card Battle als Importquelle
+Object.assign(EN, {
+  "DW3/DCB-Import": "DW3/DCB import",
+  "DW3- / Card-Battle-Importer": "DW3 / Card Battle importer",
+  "Card-Battle-Abbild öffnen": "Open Card Battle image",
+  "Card Battle: Digimon Digital Card Battle (USA, SLUS_013.28). Alle 190 Karten-Digimon mit Modell, Textur und ihren acht Bewegungen (Standby, drei Attacken, Treffer, Niederlage …).": "Card Battle: Digimon Digital Card Battle (USA, SLUS_013.28). All 190 card Digimon with model, texture and their eight motions (standby, three attacks, hit, defeat …).",
+  "Card-Battle-Dateien werden gesucht …": "Searching Card Battle files …",
+  "Card-Battle-Modell wird konvertiert …": "Converting Card Battle model …",
+  "· noch kein DW3- oder Card-Battle-Abbild geöffnet": "· no DW3 or Card Battle image open yet",
+  "Vorbelegt aus den acht Card-Battle-Bewegungen (Standby, drei Kartenattacken, Treffer, Niederlage). Die Quelle steht neben jedem Platz. Jede Motion lässt sich ändern.": "Preset from the eight Card Battle motions (standby, three card attacks, hit, defeat). The source is shown next to each place. Every motion can be changed.",
+  "Attacken": "Attacks", "Modelle": "models", "Card-Battle-Bewegungen": "Card Battle motions",
+  "Sondermodell ohne Karte": "Special model without card", "Kein Kartenname (Film-/Bossmodell)": "No card name (movie / boss model)",
+  "Standby": "Standby", "Attacke ⭘": "Attack ⭘", "Attacke △": "Attack △", "Attacke ✕": "Attack ✕", "Treffer": "Hit",
+  "Abgang (Bedeutung unsicher)": "Leaves (meaning uncertain)", "Niederlage": "Defeat", "Erscheinen": "Appear",
+});
+EN_PATTERNS.push(
+  [/^Karte #(\d+)$/, "Card #$1"],
+);

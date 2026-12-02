@@ -27,10 +27,11 @@ def _ps1_limit(session, entry):
 def prepare(api, source_id, target_id):
     session = api._need_session()
     info = api.prepare_dw3(source_id)
+    game = getattr(getattr(api, 'DW3', None), 'game', 'dw3')   # 0.99.5: 'dcb' = Digimon Card Battle
     folder = Path(info['path']).parent
     source_path = folder/'native_source.json'
     if not source_path.is_file():
-        raise ValueError('DW3-Modell mit dem Konverter ab 0.15b erneut öffnen.')
+        raise ValueError('Quellmodell erneut öffnen (Konvertierung unvollständig).')
     source = json.loads(source_path.read_text())
     candidate = api._find(target_id)
     family, _, meta = api._model_family(candidate)
@@ -66,8 +67,13 @@ def prepare(api, source_id, target_id):
     # Same species in DW2 (same model code, e.g. AGUM): exactly that height; otherwise the DW2 size
     # curve (dw3_native.natural_scale). A Rookie stays small, a Mega stays large.
     from .core.dw3_native import natural_scale, model_height
-    code = info['name'][4:8] if len(info['name']) >= 8 else ''
+    code = info['name'][4:8] if len(info['name']) >= 8 and game == 'dw3' else ''
     twin = next((c for c in api.S.catalog if c.code == code), None) if code else None
+    if game == 'dcb' and info.get('digimon'):
+        # Card Battle: same species in DW2 by name (Agumon, Greymon ...), so it keeps DW2's height
+        def key(text):
+            return ''.join(ch for ch in str(text).lower() if ch.isalnum())
+        twin = next((c for c in api.S.catalog if c.id < 300 and key(c.name) == key(info['digimon'])), None)
     size_source = 'Größenkurve DW3 → DW2'
     dw2_height = None
     if twin is not None:
@@ -89,38 +95,53 @@ def prepare(api, source_id, target_id):
     # Defaults from the DW3 battle scripts (dw3_motion_map); every row says where it comes from.
     from .dw3_fighters import script_motions
     from .dw3_motion_map import apply_defaults
-    try:
-        scripts = script_motions(api.DW3.path, api.DW3.entries[source_id], api.DW3.cache / 'scripts')
-    except (OSError, ValueError):
-        scripts = None
+    scripts = None
+    if game == 'dw3':
+        try:
+            scripts = script_motions(api.DW3.path, api.DW3.entries[source_id], api.DW3.cache / 'scripts')
+        except (OSError, ValueError):
+            scripts = None
     apply_defaults(descriptors, scripts['scripts'] if scripts else [], {m['id'] for m in source['motions']})
     # 0.96: each place is an ACTION (dw3_actions): the DW3 motions of the action in order, their
     # timing from the DW3 script, and where it loops, with how sure each default is
     from . import dw3_actions
     table = dw3_actions.motion_table(source)
     places = [(d['slot'], d['clip']) for d in descriptors]
-    actions = (dw3_actions.field_defaults(source, places) if target_id >= 300 else
-               dw3_actions.defaults(source, scripts['scripts'] if scripts else [], places))
+    attacks = []
+    if game == 'dcb':
+        from . import dcb_actions
+        attacks = next((m.get('attacks', []) for m in api.DW3.catalog() if m['id'] == source_id), [])
+        actions = (dw3_actions.field_defaults(source, places) if target_id >= 300 else
+                   dcb_actions.defaults(source, places, attacks))
+    else:
+        actions = (dw3_actions.field_defaults(source, places) if target_id >= 300 else
+                   dw3_actions.defaults(source, scripts['scripts'] if scripts else [], places))
     for d in descriptors:
         act = actions[(d['slot'], d['clip'])]
         d['action'] = act
         d['role'] = dw3_actions.field_role(d['clip']) if target_id >= 300 else dw3_actions.ROLES.get((d['slot'], d['clip']), 'Feld-Animation')
+        if game == 'dcb' and target_id < 300 and d['slot'] in 'FGH' and d['clip'] == 0:
+            name = (attacks + ['', '', ''])['FGH'.index(d['slot'])]
+            if name:
+                d['role'] += f' – {name}'
         d['motion'] = act['segments'][0]['motion']
         d['loop'] = act['end'] == 'loop'
         d['reason'] = act['reason']
     from .dw3_fighters import face_for
-    try:
-        face = face_for(api.DW3.path, api.DW3.entries[source_id])
-    except (OSError, ValueError):
-        face = None
+    face = None
+    if game == 'dw3':
+        try:
+            face = face_for(api.DW3.path, api.DW3.entries[source_id])
+        except (OSError, ValueError):
+            face = None
     from .core.dw3_native import face_plan
     face_parts, face_notes = face_plan(source, face)
     return {'source': source,'folder':folder,'model':model,'animations':animations,'face':face,
-            'info':{'name':info['name'],'target':candidate.name,'field':target_id >= 300,'scale':scale,'slot_scale':slot_scale,
+            'info':{'name':info['name'],'game':game,'digimon':info.get('digimon'),'attacks':attacks,'target':candidate.name,'field':target_id >= 300,'scale':scale,'slot_scale':slot_scale,
                     'size_source':size_source,'scale_dw3':scale_dw3,
                     'heights':{'dw2':round(h3*scale),'dw3':round(h3*scale_dw3),'slot':round(h3*slot_scale)},
                     'motions':[{'id':m['id'],'frames':len(m['frames']),'end':table[m['id']]['end'],
-                                'loop_frame':table[m['id']]['loop_frame']} for m in source['motions']],
+                                'loop_frame':table[m['id']]['loop_frame'],'role':m.get('role')} for m in source['motions']],
                     'scripts':[{'index':sc['index'],'steps':sc.get('steps',[]),'motions':sc.get('motions',[])}
                                for sc in (scripts['scripts'] if scripts else [])],
                     'assignments':descriptors,'source_bones':len(source['bones'])-1,'target_bones':n,
@@ -201,7 +222,8 @@ def apply(api, source_id, target_id, assignments, scale_factor=1., hd_scale=0, c
                 native,hd,report=encode_model(reduced,prepared['folder'],scale,int(hd_scale),prepared.get('face'))
             source=reduced
             optimized['Modell']=f'{before_tris} → {triangle_total(reduced)} Dreiecke (mit Zustimmung; Grund: {why})'
-    changes=[(prepared['model'],native,'DW3-Modell mit eigenem Skelett'+(f" (vereinfacht: {optimized['Modell']})" if 'Modell' in optimized else ''))]
+    what='Card-Battle' if prepared['info'].get('game')=='dcb' else 'DW3'
+    changes=[(prepared['model'],native,f'{what}-Modell mit eigenem Skelett'+(f" (vereinfacht: {optimized['Modell']})" if 'Modell' in optimized else ''))]
     for slot,mapping in groups.items():
         entry,_=prepared['animations'][slot]
         data=encode_animation(source,mapping,scale,loops.get(slot,[]))
@@ -220,7 +242,7 @@ def apply(api, source_id, target_id, assignments, scale_factor=1., hd_scale=0, c
                                      f'Bytes, das Original hat {limit}. Weniger Motions zuweisen.')
                 if step>1:
                     optimized[slot]=f'jedes {step}. Bild (mit Zustimmung; Grund: {why})'
-        changes.append((entry,data,f'DW3-Bewegungen → {slot}'+(f' ({optimized[slot]})' if slot in optimized else '')))
+        changes.append((entry,data,f'{what}-Bewegungen → {slot}'+(f' ({optimized[slot]})' if slot in optimized else '')))
     if relocated:
         report['relocated']=[{'file':k[0],'original':a_,'new':b_} for k,(a_,b_) in relocated.items()]
     report['ps1']=ps1
@@ -248,7 +270,7 @@ def apply(api, source_id, target_id, assignments, scale_factor=1., hd_scale=0, c
             if ps1:   # same size as the original file on the disc (the rest of its sectors stays zero)
                 payload=payload+bytes(_ps1_limit(session,entry)-len(payload))
             session.stage(entry,payload,label)
-        if cam and cam['repo'].set(target_id,cam['field_1E'],cam['hit_fx_y'],f'Kamera / Treffereffekt #{target_id:03} (DW3-Import)'):
+        if cam and cam['repo'].set(target_id,cam['field_1E'],cam['hit_fx_y'],f'Kamera / Treffereffekt #{target_id:03} ({what}-Import)'):
             report['camera_changed']=True
     except Exception:
         session.edits=before
@@ -275,7 +297,8 @@ def apply(api, source_id, target_id, assignments, scale_factor=1., hd_scale=0, c
         else:
             api.S.battle_camera.pop(target_id,None)
     if hasattr(api,'S') and hasattr(api.S,'dw3_imports'):
-        api.S.dw3_imports[target_id]={'source_name':prepared['info']['name'],'assignments':assignments,
+        api.S.dw3_imports[target_id]={'source_name':prepared['info']['name'],'game':prepared['info'].get('game','dw3'),
+                                      'assignments':assignments,
                                       'scale':float(scale_factor),'hd':int(hd_scale),'size':round(scale,4),
                                       'size_mode':size_mode,'quality':report.get('quality')}
     if ps1:

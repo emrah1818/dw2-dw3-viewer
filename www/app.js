@@ -525,14 +525,15 @@ async function nativeDw3Flow(sourceId) {
   if(state.id==null)return toast('Zuerst ein DW2-Ziel auswählen und dw2.pak öffnen.');
   const targetId=state.id;
   const p=await busy('Nativer DW3-Import wird geprüft …',()=>native('dw3_native_plan',sourceId,targetId));
+  const dcb = p.game === 'dcb', src = dcb ? 'Card-Battle' : 'DW3';
   const choice=await modal((box,close)=>{
     const assignments = p.assignments.map(a => structuredClone(a));
-    box.innerHTML=`<h3>${esc(p.name)} → ${esc(p.target)}</h3><p>${p.source_bones} DW3-Knochen ersetzen ${p.target_bones} DW2-Knochen. ${state.image?.source_kind === 'pak' ? 'Benötigt den beiliegenden PC-Port mit Overlay-API 2.' : 'PS1-Image (Modus B): Größere Dateien als das Original werden ans Ende des Images verlagert (Dateitabelle des Spiels angepasst). Nichts wird verkleinert, außer du erlaubst es unten ausdrücklich.'}</p>${p.limits ? `<p class="hint">DW2-Formatgrenzen: ${p.limits.parts} von ${p.limits.max_parts} Modellteilen, ${p.limits.max_depth} von 8 Ebenen${p.limits.split_bones.length ? `; ${p.limits.split_bones.length} große Knochen werden in Teile mit höchstens 256 Vertices geteilt` : ''}${p.limits.flattened_bones.length ? `; ${p.limits.flattened_bones.length} Knochen unter Ebene 8 hängen exakt an Ebene 8` : ''}.</p>` : ''}${p.face ? `<p class="hint">Gesicht: ${p.face.eyes ? 'Augen blinzeln wie in DW3 (Augenrahmen aus DW3 übernommen)' : 'keine DW3-Augenrahmen'}${p.face.parts - p.face.eyes > 0 ? `, ${p.face.parts - p.face.eyes} weitere Gesichtsteile im Zyklus` : ''}${p.face.notes.length ? ' · ' + esc(p.face.notes.join(' ')) : ''}.</p>` : ''}<p class="hint">Vorbelegt aus den DW3-Kampfskripten des Modells (Standby, Treffer, K.o., Angriff) und den Kampfplätzen von DW2. Die Quelle steht neben jedem Platz. Jede Motion lässt sich ändern.</p>`+
+    box.innerHTML=`<h3>${esc(p.name)} → ${esc(p.target)}</h3><p>${p.source_bones} ${src}-Knochen ersetzen ${p.target_bones} DW2-Knochen. ${state.image?.source_kind === 'pak' ? 'Benötigt den beiliegenden PC-Port mit Overlay-API 2.' : 'PS1-Image (Modus B): Größere Dateien als das Original werden ans Ende des Images verlagert (Dateitabelle des Spiels angepasst). Nichts wird verkleinert, außer du erlaubst es unten ausdrücklich.'}</p>${p.limits ? `<p class="hint">DW2-Formatgrenzen: ${p.limits.parts} von ${p.limits.max_parts} Modellteilen, ${p.limits.max_depth} von 8 Ebenen${p.limits.split_bones.length ? `; ${p.limits.split_bones.length} große Knochen werden in Teile mit höchstens 256 Vertices geteilt` : ''}${p.limits.flattened_bones.length ? `; ${p.limits.flattened_bones.length} Knochen unter Ebene 8 hängen exakt an Ebene 8` : ''}.</p>` : ''}${p.face ? `<p class="hint">Gesicht: ${p.face.eyes ? 'Augen blinzeln wie in DW3 (Augenrahmen aus DW3 übernommen)' : 'keine DW3-Augenrahmen'}${p.face.parts - p.face.eyes > 0 ? `, ${p.face.parts - p.face.eyes} weitere Gesichtsteile im Zyklus` : ''}${p.face.notes.length ? ' · ' + esc(p.face.notes.join(' ')) : ''}.</p>` : ''}${dcb ? `<p class="hint">${t('Vorbelegt aus den acht Card-Battle-Bewegungen (Standby, drei Kartenattacken, Treffer, Niederlage). Die Quelle steht neben jedem Platz. Jede Motion lässt sich ändern.')}${(p.attacks || []).filter(Boolean).length ? ' ' + t('Attacken') + ': ' + p.attacks.filter(Boolean).map(esc).join(' · ') : ''}</p>` : '<p class="hint">Vorbelegt aus den DW3-Kampfskripten des Modells (Standby, Treffer, K.o., Angriff) und den Kampfplätzen von DW2. Die Quelle steht neben jedem Platz. Jede Motion lässt sich ändern.</p>'}`+
     (p.field ? '<p class="hint">Domain-/Feldmodell: Vorhandene Clips statt Kampfplätze. Standby ist vorbelegt; weitere Bewegungen bitte selbst auswählen.</p>' : '')+
-    p.assignments.map((a,i)=>`<label>${a.slot}${a.clip}${a.role ? ' · '+esc(a.role) : ''}<select data-motion="${i}">${a.action ? '<option value="" selected>DW3-Vorgabe (Aktionskette)</option>' : ''}${p.motions.map(m=>`<option value="${m.id}" ${!a.action && m.id===a.motion?'selected':''}>Motion ${m.id} · ${m.frames} Bilder · ${esc(motionEndText(m))}</option>`).join('')}</select><input data-loop="${i}" type="checkbox" ${a.loop?'checked':''}> Schleife <small class="hint" data-motion-hint="${i}">${esc(a.reason||'')}</small></label>`).join('')+
-    `<label>Größenmaßstab <select id="d-mode"><option value="dw2" selected>DW2-Verhältnisse (${p.heights ? p.heights.dw2 : '–'} hoch)</option><option value="dw3">DW3-Verhältnisse (${p.heights ? p.heights.dw3 : '–'} hoch)</option></select></label>` +
+    p.assignments.map((a,i)=>`<label>${a.slot}${a.clip}${a.role ? ' · '+esc(a.role) : ''}<select data-motion="${i}">${a.action ? `<option value="" selected>${src}-Vorgabe (Aktionskette)</option>` : ''}${p.motions.map(m=>`<option value="${m.id}" ${!a.action && m.id===a.motion?'selected':''}>Motion ${m.id}${m.role ? ' · ' + esc(t(m.role)) : ''} · ${m.frames} Bilder · ${esc(motionEndText(m))}</option>`).join('')}</select><input data-loop="${i}" type="checkbox" ${a.loop?'checked':''}> Schleife <small class="hint" data-motion-hint="${i}">${esc(a.reason||'')}</small></label>`).join('')+
+    `<label>Größenmaßstab <select id="d-mode"><option value="dw2" selected>DW2-Verhältnisse (${p.heights ? p.heights.dw2 : '–'} hoch)</option><option value="dw3">${src}-Verhältnisse (${p.heights ? p.heights.dw3 : '–'} hoch)</option></select></label>` +
     `<label>Größenfaktor <input id="d-scale" type="number" min="0.1" max="10" step="0.05" value="1"></label><p class="hint" id="d-size">${p.heights ? `Ersetzter Platz: ${p.heights.slot} hoch. ${esc(p.size_source || '')}.` : ''} Später unter Bearbeiten › Größe im Spiel änderbar.</p>`+
-    `<label>HD-Textur <select id="d-hd"><option value="0" selected>Automatisch (volle DW3-Auflösung)</option><option value="2">256×512</option><option value="4">512×1024</option><option value="8">1024×2048</option><option value="16">2048×4096</option></select></label>${state.image?.source_kind === 'pak' ? '' : `<label class="row"><input type="checkbox" id="d-reduce"> ${t('Nur falls Verlagern nicht möglich: Verkleinerung für das PS1-Image erlauben')}</label>`}<div class="btns"><button id="d-cancel">Abbrechen</button><button id="d-apply" class="primary">Prüfen und vormerken</button></div>`;
+    `<label>HD-Textur <select id="d-hd"><option value="0" selected>Automatisch (volle ${src}-Auflösung)</option><option value="2">256×512</option><option value="4">512×1024</option><option value="8">1024×2048</option><option value="16">2048×4096</option></select></label>${state.image?.source_kind === 'pak' ? '' : `<label class="row"><input type="checkbox" id="d-reduce"> ${t('Nur falls Verlagern nicht möglich: Verkleinerung für das PS1-Image erlauben')}</label>`}<div class="btns"><button id="d-cancel">Abbrechen</button><button id="d-apply" class="primary">Prüfen und vormerken</button></div>`;
     $('#d-cancel',box).onclick=()=>close(null);
     $$('[data-motion]',box).forEach(select => { select.onchange = () => {
       const i=Number(select.dataset.motion), checkbox=$(`[data-loop="${i}"]`,box);
@@ -550,7 +551,7 @@ async function nativeDw3Flow(sourceId) {
   });
   if(!choice)return;
   const r=await busy('Skelett, Geometrie und Bewegungen werden konvertiert …',()=>native('dw3_native_apply',sourceId,targetId,choice.assignments,choice.scale,choice.hd,null,choice.mode,choice.reduce));
-  log(`DW3 nativ: ${r.bones} Knochen, ${r.triangles} Dreiecke, ${r.files} Dateien. ${r.hd_size ? 'HD: ' + r.hd_size.join('×') : 'PS1-Image, ohne HD'}`);
+  log(`${src} nativ: ${r.bones} Knochen, ${r.triangles} Dreiecke, ${r.files} Dateien. ${r.hd_size ? 'HD: ' + r.hd_size.join('×') : 'PS1-Image, ohne HD'}`);
   if (r.ps1) {
     const opt = Object.entries(r.optimized || {});
     await modal((box, close) => {
@@ -1399,25 +1400,27 @@ $('#grp-clone').onclick = async () => {
 
 // ---------------------------------------------------------------- 7 DW3-Importer
 let dw3Cache = null; const dw3Batch = [];
-async function openDw3() {
-  try { const info = await busy('DW3-Dateien werden gesucht …', () => native('pick_dw3')); if (info) { toast(`${info.models.length} DW3-Modelle`); renderDw3Page(); } }
+async function openDw3(kind) {
+  const dcb = kind === 'dcb';
+  try { const info = await busy(dcb ? t('Card-Battle-Dateien werden gesucht …') : 'DW3-Dateien werden gesucht …', () => native(dcb ? 'pick_dcb' : 'pick_dw3')); if (info) { toast(`${info.models.length} ${info.game === 'dcb' ? 'Card-Battle' : 'DW3'}-${t('Modelle')}`); dw3Batch.length = 0; renderDw3Page(); } }
   catch (e) { await fail(e); }
 }
-$('#dw3-open').onclick = openDw3;
+$('#dw3-open').onclick = () => openDw3('dw3');
+$('#dcb-open').onclick = () => openDw3('dcb');
 async function renderDw3Page() {
   try {
     dw3Cache = await native('dw3_models');
-    $('#dw3-sub').textContent = dw3Cache.open ? `· ${dw3Cache.name}, ${dw3Cache.models.length} Modelle · Ziel: ${state.id != null ? `#${pad3(state.id)} ${digiName(state.id)}` : 'im Reiter Digimon wählen'}` : '· noch kein DW3-Abbild geöffnet';
+    $('#dw3-sub').textContent = dw3Cache.open ? `· ${dw3Cache.game_name || 'Digimon World 3'}: ${dw3Cache.name}, ${dw3Cache.models.length} Modelle · Ziel: ${state.id != null ? `#${pad3(state.id)} ${digiName(state.id)}` : 'im Reiter Digimon wählen'}` : t('· noch kein DW3- oder Card-Battle-Abbild geöffnet');
     drawDw3();
   } catch (e) { await fail(e); }
 }
-const dw3Label = m => `${m.digimon || m.name} · ${m.code || m.name} · ID ${(m.fighter_ids || [])[0] ?? '–'}`;
+const dw3Label = m => m.game === 'dcb' ? `${m.digimon || m.name} · Card Battle ${m.code || m.name}` : `${m.digimon || m.name} · ${m.code || m.name} · ID ${(m.fighter_ids || [])[0] ?? '–'}`;
 async function viewDw3(m) {
   try {
-    const r = await busy(t('DW3-Modell wird konvertiert …'), () => native('prepare_dw3', m.id));
+    const r = await busy(m.game === 'dcb' ? t('Card-Battle-Modell wird konvertiert …') : t('DW3-Modell wird konvertiert …'), () => native('prepare_dw3', m.id));
     show('page-view');
     const v = await view.load(BASE + r.url);
-    $('#v-name').textContent = `${m.digimon || m.name} (DW3 ${m.code || m.name})`;
+    $('#v-name').textContent = `${m.digimon || m.name} (${m.game === 'dcb' ? 'Card Battle' : 'DW3'} ${m.code || m.name})`;
     $('#anim').innerHTML = v.animations.length ? v.animations.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('') : `<option>${t('Keine Animationen')}</option>`;
     if (v.animations.length) view.play(0);
     // Vorschaubild für die Liste (einmal je Modell, nur gelesen aus der Ansicht)
@@ -1436,6 +1439,7 @@ function drawDw3() {
       <div class="dw3-text"><b>${esc(m.digimon || m.name)}</b>${m.variant ? ` <span class="hint">${esc(t(m.variant))}</span>` : ''}
         <div class="hint">${t('Dateikürzel')}: ${esc(m.code || m.name)} · ${t('Modell-ID')}: ${(m.fighter_ids || [])[0] ?? '–'} · ${esc(m.file || m.name)}${m.file_number != null ? ` · ${t('Datei-Nr.')} ${m.file_number}` : ''}</div>
         ${(m.aliases || []).length ? `<div class="hint">${t('Auch')}: ${m.aliases.map(esc).join(', ')}</div>` : ''}
+        ${(m.attacks || []).filter(Boolean).length ? `<div class="hint">${t('Attacken')}: ${m.attacks.filter(Boolean).map(esc).join(' · ')}</div>` : ''}
         ${m.status !== 'unique' ? `<div class="hint warn">${esc(t(m.status_text || ''))}</div>` : ''}</div>
       <div class="dw3-btns"><button class="small" data-one="${m.id}">${t('Einzeln importieren')}</button><button class="small" data-add="${m.id}">${t('zum Stapel')}</button></div></div>`).join('');
   $$('#dw3-list .dw3-item').forEach(row => { row.onclick = e => { if (e.target.closest('button')) return; viewDw3(dw3Cache.models[Number(row.dataset.view)]); }; });
@@ -1458,8 +1462,8 @@ $('#dw3-clear').onclick = () => { dw3Batch.length = 0; drawBatch(); };
 $('#dw3-run').onclick = async () => {
   if (!dw3Batch.length) return toast('Stapel ist leer.');
   try {
-    const r = await busy(`${dw3Batch.length} DW3-Digimon werden importiert …`, () => native('dw3_batch_apply', dw3Batch.map(j => ({ source: j.source, target: j.target, name: j.name }))));
-    r.jobs.forEach(j => log(`DW3 → #${pad3(j.target)}: ${j.bones} Knochen, ${j.triangles} Dreiecke` + (j.camera ? `, Kamera Stufe ${j.camera.bucket}` : '') + ((j.relocated || []).length ? `, PS1: ${j.relocated.length} Datei(en) verlagert (größer als das Original)` : '') + (j.optimized ? `, PS1 verkleinert: ${Object.entries(j.optimized).map(([k, v]) => k + ' ' + v).join('; ')}` : '')));
+    const r = await busy(`${dw3Batch.length} ${dw3Cache?.game === 'dcb' ? 'Card-Battle' : 'DW3'}-Digimon werden importiert …`, () => native('dw3_batch_apply', dw3Batch.map(j => ({ source: j.source, target: j.target, name: j.name }))));
+    r.jobs.forEach(j => log(`${dw3Cache?.game === 'dcb' ? 'Card Battle' : 'DW3'} → #${pad3(j.target)}: ${j.bones} Knochen, ${j.triangles} Dreiecke` + (j.camera ? `, Kamera Stufe ${j.camera.bucket}` : '') + ((j.relocated || []).length ? `, PS1: ${j.relocated.length} Datei(en) verlagert (größer als das Original)` : '') + (j.optimized ? `, PS1 verkleinert: ${Object.entries(j.optimized).map(([k, v]) => k + ' ' + v).join('; ')}` : '')));
     dw3Batch.length = 0; drawBatch(); await refreshCatalogNames();
     await afterChange(`${r.jobs.length} Digimon ersetzt (ein Rückgängig-Schritt)`);
   } catch (e) { await fail(e); }

@@ -82,7 +82,7 @@ export function initAnimEditor(env) {
     const statusLegend = Object.entries(ed.data.status).map(([k, v]) => `<span class="st ${STATUS_CLASS[k]}">${esc(t(v))}</span>`).join(' ');
     body.innerHTML = `
       <p><b>${esc(ed.data.digimon || ed.data.source)}</b>${ed.data.variant ? ` <span class="hint">(${esc(t(ed.data.variant))})</span>` : ''}</p>
-      <p class="hint">${esc(t('Modell-ID'))} ${ed.data.model_id ?? '–'} · ${esc(t('Dateikürzel'))} ${esc(ed.data.code || ed.data.source)} · ${esc(ed.data.source)} · ${ed.data.motions.filter(m => m.frames > 1).length} ${esc(t('DW3-Motions'))} · ${statusLegend}</p>
+      <p class="hint">${esc(t('Modell-ID'))} ${ed.data.model_id ?? '–'} · ${esc(t('Dateikürzel'))} ${esc(ed.data.code || ed.data.source)} · ${esc(ed.data.source)} · ${ed.data.motions.filter(m => m.frames > 1).length} ${esc(t(ed.data.game === 'dcb' ? 'Card-Battle-Bewegungen' : 'DW3-Motions'))} · ${statusLegend}</p>
       <table class="ae-places">${ed.places.map((q, i) => `<tr data-i="${i}" class="${i === ed.sel ? 'sel' : ''}">
         <td><b>${key(q)}</b></td><td>${esc(t(q.role))}</td>
         <td><span class="st ${STATUS_CLASS[q.action.status] || ''}">${esc(t(ed.data.status[q.action.status] || q.action.status))}</span>${ed.dirty.has(i) ? ' ✎' : ''}</td>
@@ -102,7 +102,7 @@ export function initAnimEditor(env) {
       <div class="ae-scroll"><table class="ae-segs"><tr><th>#</th><th>${esc(t('Motion'))}</th><th>${esc(t('Start'))}</th><th>${esc(t('Ende'))}</th><th>${esc(t('Wdh.'))}</th><th>${esc(t('Übergang'))}</th><th></th></tr>
       ${a.segments.map((s, i) => `<tr data-s="${i}">
         <td>${i + 1}</td>
-        <td><select data-f="motion">${ed.data.motions.map(m => `<option value="${m.id}" ${m.id === s.motion ? 'selected' : ''}>${m.id} · ${m.frames} ${esc(t('Bilder'))}${m.scripts.length ? ' · S' + m.scripts.join(',') : ''}</option>`).join('')}</select></td>
+        <td><select data-f="motion">${ed.data.motions.map(m => `<option value="${m.id}" ${m.id === s.motion ? 'selected' : ''}>${m.id}${m.role ? ' · ' + esc(t(m.role)) : ''} · ${m.frames} ${esc(t('Bilder'))}${m.scripts.length ? ' · S' + m.scripts.join(',') : ''}</option>`).join('')}</select></td>
         <td><input data-f="start" type="number" min="0" max="${motionInfo(s.motion).frames - 1}" value="${s.start}"></td>
         <td><input data-f="end" type="number" min="0" max="${motionInfo(s.motion).frames - 1}" value="${s.end}"></td>
         <td><input data-f="repeat" type="number" min="1" max="99" value="${s.repeat || 1}"></td>
@@ -124,7 +124,7 @@ export function initAnimEditor(env) {
       </div>
       <details class="ae-motions"><summary>${esc(t('DW3-Motions dieses Digimon'))}</summary>
         <p class="hint">${esc(t('Ansehen lädt das DW3-Original in den Viewer (Bild für Bild mit ◀ ▶). „Übernehmen und Vorschau“ zeigt wieder den Import.'))}</p>
-        <table>${ed.data.motions.filter(m => m.frames > 1).map(m => `<tr><td>${m.id}</td><td>${m.frames} ${esc(t('Bilder'))}</td><td class="hint">${esc(endText(m))}</td>
+        <table>${ed.data.motions.filter(m => m.frames > 1).map(m => `<tr><td>${m.id}${m.role ? ' · ' + esc(t(m.role)) : ''}</td><td>${m.frames} ${esc(t('Bilder'))}</td><td class="hint">${esc(endText(m))}</td>
           <td class="hint">${m.scripts.length ? esc(t('Skript')) + ' ' + m.scripts.join(', ') : ''}</td>
           <td><button class="small" data-view="${m.id}">${esc(t('Ansehen'))}</button><button class="small" data-addm="${m.id}">${esc(t('+ als Abschnitt'))}</button></td></tr>`).join('')}</table>
       </details>`;

@@ -213,7 +213,8 @@ class Bridge(QObject):
                 every = tr('Alle Dateien') + ' (*)'
                 filters = {
                     'pick_image': 'DW2 Image / PAK (*.pak *.bin *.iso *.img *.cue);;' + every,
-                    'pick_dw3': 'DW3 / DW2003 Image (*.bin *.iso *.img *.cue);;' + every,
+                    'pick_dw3': 'DW3 / DW2003 / Digimon Card Battle Image (*.bin *.iso *.img *.cue);;' + every,
+                    'pick_dcb': 'Digimon Digital Card Battle Image (*.bin *.iso *.img *.cue);;' + every,
                     'pick_file': tr('Modelle / Texturen') + ' (*.glb *.gltf *.obj *.bin *.png);;' + every,
                     'pick_project': tr('DW2 Mod-Projekt') + ' (*.dw2mod);;' + every,
                     'pick_roster': tr('Spielstand / Memory Card') + ' (*.mcr *.mcd *.bin *.sav);;' + every}
@@ -228,7 +229,7 @@ class Bridge(QObject):
                 if method == 'pick_file':
                     self.reply(call_id, {'path': name, 'name': Path(name).name})
                 else:
-                    action = {'pick_image': 'open_image', 'pick_dw3': 'open_dw3', 'pick_roster': 'roster_open', 'pick_project': 'load_project'}[method]
+                    action = {'pick_image': 'open_image', 'pick_dw3': 'open_dw3', 'pick_dcb': 'open_dcb', 'pick_roster': 'roster_open', 'pick_project': 'load_project'}[method]
                     self.queue(call_id, action, [name])
             elif method == 'save_export':
                 source, suggested = args
@@ -238,7 +239,7 @@ class Bridge(QObject):
                 self.queue(call_id, '_save_export', [source, name])
             elif method in api._METHODS or method == 'overwrite_original':
                 # Configuration and source paths are controlled by native file dialogs.
-                if method in {'configure', 'open_image', 'open_dw3', 'export_port_mod', 'export_hd_pack', 'port_mod_status', 'port_mod_disable', 'port_mod_enable', 'mod_check', 'mod_export', 'mod_export_replace', 'mod_import', 'mod_import_force', 'adopt_image'}:
+                if method in {'configure', 'open_image', 'open_dw3', 'open_dcb', 'export_port_mod', 'export_hd_pack', 'port_mod_status', 'port_mod_disable', 'port_mod_enable', 'mod_check', 'mod_export', 'mod_export_replace', 'mod_import', 'mod_import_force', 'adopt_image'}:
                     raise ValueError('Diese Methode ist dem Desktop vorbehalten.')
                 self.queue(call_id, method, args)
             else:

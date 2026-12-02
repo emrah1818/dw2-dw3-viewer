@@ -49,16 +49,30 @@ DW3 = None
 
 
 def open_dw3(path):
+    """Open an import source: Digimon World 3 / 2003, or (0.99.5) Digimon Digital Card Battle."""
     global DW3
-    from dw2studio.dw3 import Dw3Disc
-    candidate = Dw3Disc(path, CACHE)
+    from dw2studio.dcb import is_dcb, DcbDisc
+    if is_dcb(path):
+        candidate = DcbDisc(path, CACHE)
+    else:
+        from dw2studio.dw3 import Dw3Disc
+        candidate = Dw3Disc(path, CACHE)
     DW3 = candidate
-    return {'name': candidate.path.name, 'models': candidate.catalog()}
+    return {'name': candidate.path.name, 'models': candidate.catalog(), 'game': getattr(candidate, 'game', 'dw3'),
+            'game_name': getattr(candidate, 'game_name', 'Digimon World 3')}
+
+
+def open_dcb(path):
+    """0.99.5: Digimon Digital Card Battle (USA) as import source (same page, batch and editor as DW3)."""
+    from dw2studio.dcb import is_dcb
+    if not is_dcb(path):
+        raise ValueError('Kein Digimon-Digital-Card-Battle-Abbild (USA, SLUS_013.28).')
+    return open_dw3(path)
 
 
 def prepare_dw3(identifier):
     if DW3 is None:
-        raise ValueError('Bitte zuerst ein DW3-Image öffnen.')
+        raise ValueError('Bitte zuerst ein DW3- oder Card-Battle-Abbild öffnen.')
     return DW3.prepare(identifier)
 
 
@@ -1214,13 +1228,8 @@ def dw3_resize(target, factor, size_mode=None):
     ident = int(target)
     job = (getattr(S, 'dw3_imports', {}) or {}).get(ident)
     if not job:
-        raise ValueError('Dieses Digimon wurde in diesem Projekt nicht aus DW3 importiert.')
-    listing = dw3_models()
-    if not listing['open']:
-        raise ValueError('Zuerst das DW3-Abbild öffnen, aus dem importiert wurde.')
-    models = {m['name']: m['id'] for m in listing['models']}
-    if job['source_name'] not in models:
-        raise ValueError(f'DW3-Modell {job["source_name"]} ist im geöffneten Abbild nicht vorhanden.')
+        raise ValueError('Dieses Digimon wurde in diesem Projekt nicht aus DW3 oder dem Card Battle importiert.')
+    models = _source_models(job)
     f = float(factor)
     if not 0.1 <= f <= 10:
         raise ValueError('Größenfaktor 0,1–10.')
@@ -1229,17 +1238,25 @@ def dw3_resize(target, factor, size_mode=None):
                         job.get('hd', 0), None, size_mode or job.get('size_mode', 'dw2'))
 
 
+def _source_models(job):
+    """{name: id} of the open import source; it must be the game the import came from."""
+    game = job.get('game', 'dw3')
+    title = 'Card-Battle' if game == 'dcb' else 'DW3'
+    listing = dw3_models()
+    if not listing['open'] or listing.get('game', 'dw3') != game:
+        raise ValueError(f'Zuerst das {title}-Abbild öffnen, aus dem importiert wurde.')
+    models = {m['name']: m['id'] for m in listing['models']}
+    if job['source_name'] not in models:
+        raise ValueError(f'{title}-Modell {job["source_name"]} ist im geöffneten Abbild nicht vorhanden.')
+    return models
+
+
 def _dw3_job(target):
     ident = int(target)
     job = (getattr(S, 'dw3_imports', {}) or {}).get(ident)
     if not job:
-        raise ValueError('Dieses Digimon wurde in diesem Projekt nicht aus DW3 importiert.')
-    listing = dw3_models()
-    if not listing['open']:
-        raise ValueError('Zuerst das DW3-Abbild öffnen, aus dem importiert wurde.')
-    models = {m['name']: m['id'] for m in listing['models']}
-    if job['source_name'] not in models:
-        raise ValueError(f'DW3-Modell {job["source_name"]} ist im geöffneten Abbild nicht vorhanden.')
+        raise ValueError('Dieses Digimon wurde in diesem Projekt nicht aus DW3 oder dem Card Battle importiert.')
+    models = _source_models(job)
     return ident, job, models[job['source_name']]
 
 
@@ -1275,7 +1292,8 @@ def anim_editor(target):
                        'default': defaults[key], 'transitions': dw3_actions.transitions(prepared['source'], act)})
     motions = [dict(m, scripts=used.get(m['id'], [])) for m in info['motions']]
     return {'target': ident, 'source': job['source_name'], 'field': ident >= 300, 'places': places, 'motions': motions,
-            'status': dw3_actions.STATUS, 'scripts': info.get('scripts') or [],
+            'status': dw3_actions.STATUS, 'scripts': info.get('scripts') or [], 'game': info.get('game', 'dw3'),
+            'attacks': info.get('attacks') or [],
             'digimon': model.get('digimon', job['source_name']), 'model_id': (model.get('fighter_ids') or [None])[0],
             'code': model.get('code'), 'file_number': model.get('file_number'), 'variant': model.get('variant', ''),
             'name_status': model.get('status_text', '')}
@@ -1393,6 +1411,7 @@ def dw3_models():
         return {'open': False, 'models': []}
     names = getattr(DW3, 'names', None) or {}
     return {'open': True, 'name': DW3.path.name, 'models': DW3.catalog(), 'names_source': names.get('source'),
+            'game': getattr(DW3, 'game', 'dw3'), 'game_name': getattr(DW3, 'game_name', 'Digimon World 3'),
             'names_note': names.get('note')}
 
 
@@ -1553,7 +1572,7 @@ _METHODS = {
     'dw3_resize': dw3_resize, 'size_info': size_info, 'mod_import_force': mod_import_force,
     'hd_preview': hd_preview, 'hd_active': hd_active, 'files_list': files_list, 'file_export': file_export, 'dw3_models': dw3_models,
     'camera_info': camera_info, 'camera_set': camera_set, 'dw3_batch_apply': dw3_batch_apply,
-    'open_dw3': open_dw3, 'prepare_dw3': prepare_dw3, 'dw3_thumb_save': dw3_thumb_save, 'dw3_find': dw3_find, 'export_dw3': export_dw3, 'export_port_mod': export_port_mod,
+    'open_dw3': open_dw3, 'open_dcb': open_dcb, 'prepare_dw3': prepare_dw3, 'dw3_thumb_save': dw3_thumb_save, 'dw3_find': dw3_find, 'export_dw3': export_dw3, 'export_port_mod': export_port_mod,
     'port_mod_status': port_mod_status, 'port_mod_disable': port_mod_disable, 'port_mod_enable': port_mod_enable,
     'configure': configure, 'open_image': open_image, 'catalog': catalog_list,
     'name_info': name_info, 'rename': rename, 'type_info': type_info, 'set_type': set_type,

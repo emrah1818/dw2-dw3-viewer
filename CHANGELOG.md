@@ -1,3 +1,10 @@
+## 0.99.5 (02.12.2026) – Digimon Card Battle import
+
+Digimon Digital Card Battle (USA) als zweite Importquelle neben DW3: alle 190 Karten-Digimon und
+20 Sondermodelle mit Modell, Texturen und allen acht Bewegungen; Einzel- und Stapelimport, Animationseditor,
+Größe ändern, Projekt und PC-Port-Mod wie beim DW3-Import. Vorbelegung der Kampfplätze aus den Bewegungen
+(Kartenattacken auf F/G/H). Siehe RELEASE_NOTES_0.99.5.md und TESTERGEBNISSE_0.99.5.md.
+
 ## 0.99 (Entwicklung, 22.11.2026)
 
 DNA-Digitationseditor mit frei wählbarem Partnerpaar, Ergebnis und Ergebnisstufe;
